@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: studycoach-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: studycoach
+      POSTGRES_PASSWORD: studycoach
+      POSTGRES_DB: studycoach_uk
+    ports:
+      - "5433:5432"
+    volumes:
+      - studycoach_postgres_data:/var/lib/postgresql/data
+
+volumes:
+  studycoach_postgres_data:

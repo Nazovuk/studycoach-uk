@@ -1,0 +1,419 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  STUDENT
+  PARENT
+  ADMIN
+}
+
+enum QualificationLevel {
+  GCSE
+  A_LEVEL
+}
+
+enum Difficulty {
+  FOUNDATION
+  HIGHER
+  A_LEVEL_STANDARD
+}
+
+enum QuestionType {
+  MULTIPLE_CHOICE
+  SHORT_ANSWER
+  CALCULATION
+  STEP_BY_STEP
+  EXAM_STYLE
+}
+
+enum AttemptStatus {
+  CORRECT
+  INCORRECT
+  PARTIAL
+}
+
+model User {
+  id                 String               @id @default(cuid())
+  name               String?
+  email              String               @unique
+  emailVerified      DateTime?            @map("email_verified")
+  passwordHash       String               @map("password_hash")
+  role               UserRole             @default(STUDENT)
+  image              String?
+  createdAt          DateTime             @default(now()) @map("created_at")
+  updatedAt          DateTime             @updatedAt @map("updated_at")
+  studentProfile     StudentProfile?
+  accounts           Account[]
+  sessions           Session[]
+  attempts           Attempt[]
+  mistakeLogs        MistakeLog[]
+  performance        PerformanceSummary[]
+  recommendations    StudyRecommendation[]
+
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String  @map("user_id")
+  type              String
+  provider          String
+  providerAccountId String  @map("provider_account_id")
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique @map("session_token")
+  userId       String   @map("user_id")
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+model StudentProfile {
+  id                  String              @id @default(cuid())
+  userId              String              @unique @map("user_id")
+  yearGroup           Int                 @default(9) @map("year_group")
+  targetQualification QualificationLevel  @default(GCSE) @map("target_qualification")
+  targetExamBoardId   String?             @map("target_exam_board_id")
+  createdAt           DateTime            @default(now()) @map("created_at")
+  updatedAt           DateTime            @updatedAt @map("updated_at")
+  user                User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  targetExamBoard     ExamBoard?          @relation(fields: [targetExamBoardId], references: [id])
+
+  @@map("student_profiles")
+}
+
+model Qualification {
+  id          String             @id @default(cuid())
+  level       QualificationLevel @unique
+  name        String
+  description String?
+  subjects    Subject[]
+  topics      Topic[]
+  subtopics   Subtopic[]
+  lessons     Lesson[]
+  questions   Question[]
+  createdAt   DateTime           @default(now()) @map("created_at")
+  updatedAt   DateTime           @updatedAt @map("updated_at")
+
+  @@map("qualifications")
+}
+
+model ExamBoard {
+  id              String           @id @default(cuid())
+  name            String           @unique
+  description     String?
+  studentProfiles StudentProfile[]
+  subjects        Subject[]
+  topics          Topic[]
+  subtopics       Subtopic[]
+  lessons         Lesson[]
+  questions       Question[]
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+
+  @@map("exam_boards")
+}
+
+model Subject {
+  id              String          @id @default(cuid())
+  qualificationId String          @map("qualification_id")
+  examBoardId     String          @map("exam_board_id")
+  name            String
+  slug            String
+  description     String?
+  topics          Topic[]
+  qualification   Qualification   @relation(fields: [qualificationId], references: [id], onDelete: Cascade)
+  examBoard       ExamBoard       @relation(fields: [examBoardId], references: [id], onDelete: Cascade)
+
+  @@unique([qualificationId, examBoardId, slug])
+  @@map("subjects")
+}
+
+model Topic {
+  id              String        @id @default(cuid())
+  qualificationId String        @map("qualification_id")
+  examBoardId     String        @map("exam_board_id")
+  subjectId       String        @map("subject_id")
+  name            String
+  slug            String
+  description     String?
+  displayOrder    Int           @default(0) @map("display_order")
+  subject         Subject       @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  qualification   Qualification @relation(fields: [qualificationId], references: [id], onDelete: Cascade)
+  examBoard       ExamBoard     @relation(fields: [examBoardId], references: [id], onDelete: Cascade)
+  subtopics       Subtopic[]
+  formulas        Formula[]
+  definitions     Definition[]
+  examples        WorkedExample[]
+  questions       Question[]
+  attempts        Attempt[]
+  mistakeLogs     MistakeLog[]
+  performance     PerformanceSummary[]
+
+  @@unique([subjectId, slug])
+  @@map("topics")
+}
+
+model Subtopic {
+  id              String        @id @default(cuid())
+  qualificationId String        @map("qualification_id")
+  examBoardId     String        @map("exam_board_id")
+  topicId         String        @map("topic_id")
+  name            String
+  slug            String
+  difficulty      Difficulty
+  description     String?
+  displayOrder    Int           @default(0) @map("display_order")
+  topic           Topic         @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  qualification   Qualification @relation(fields: [qualificationId], references: [id], onDelete: Cascade)
+  examBoard       ExamBoard     @relation(fields: [examBoardId], references: [id], onDelete: Cascade)
+  lessons         Lesson[]
+  formulas        Formula[]
+  definitions     Definition[]
+  examples        WorkedExample[]
+  questions       Question[]
+  youtubeLinks    YoutubeLink[]
+  attempts        Attempt[]
+  mistakeLogs     MistakeLog[]
+  performance     PerformanceSummary[]
+
+  @@unique([topicId, slug])
+  @@map("subtopics")
+}
+
+model Lesson {
+  id              String        @id @default(cuid())
+  qualificationId String        @map("qualification_id")
+  examBoardId     String        @map("exam_board_id")
+  subtopicId      String        @map("subtopic_id")
+  title           String
+  content         String        @db.Text
+  examTips        String?       @map("exam_tips") @db.Text
+  commonMistakes  String?       @map("common_mistakes") @db.Text
+  displayOrder    Int           @default(0) @map("display_order")
+  subtopic        Subtopic      @relation(fields: [subtopicId], references: [id], onDelete: Cascade)
+  qualification   Qualification @relation(fields: [qualificationId], references: [id], onDelete: Cascade)
+  examBoard       ExamBoard     @relation(fields: [examBoardId], references: [id], onDelete: Cascade)
+
+  @@map("lessons")
+}
+
+model Formula {
+  id         String    @id @default(cuid())
+  topicId    String?   @map("topic_id")
+  subtopicId String?   @map("subtopic_id")
+  label      String
+  expression String
+  notes      String?
+  topic      Topic?    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  subtopic   Subtopic? @relation(fields: [subtopicId], references: [id], onDelete: Cascade)
+
+  @@map("formulas")
+}
+
+model Definition {
+  id         String    @id @default(cuid())
+  topicId    String?   @map("topic_id")
+  subtopicId String?   @map("subtopic_id")
+  term       String
+  meaning    String    @db.Text
+  topic      Topic?    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  subtopic   Subtopic? @relation(fields: [subtopicId], references: [id], onDelete: Cascade)
+
+  @@map("definitions")
+}
+
+model WorkedExample {
+  id          String    @id @default(cuid())
+  topicId     String?   @map("topic_id")
+  subtopicId  String?   @map("subtopic_id")
+  title       String
+  prompt      String    @db.Text
+  steps       Json
+  finalAnswer String    @map("final_answer")
+  topic       Topic?    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  subtopic    Subtopic? @relation(fields: [subtopicId], references: [id], onDelete: Cascade)
+
+  @@map("worked_examples")
+}
+
+model Question {
+  id              String           @id @default(cuid())
+  qualificationId String           @map("qualification_id")
+  examBoardId     String           @map("exam_board_id")
+  topicId         String           @map("topic_id")
+  subtopicId      String           @map("subtopic_id")
+  type            QuestionType
+  difficulty      Difficulty
+  prompt          String           @db.Text
+  marks           Int              @default(1)
+  explanation     String?          @db.Text
+  topic           Topic            @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  subtopic        Subtopic         @relation(fields: [subtopicId], references: [id], onDelete: Cascade)
+  qualification   Qualification    @relation(fields: [qualificationId], references: [id], onDelete: Cascade)
+  examBoard       ExamBoard        @relation(fields: [examBoardId], references: [id], onDelete: Cascade)
+  options         QuestionOption[]
+  answers         Answer[]
+  hints           Hint[]
+  solutions       Solution[]
+  attempts        Attempt[]
+  mistakeLogs     MistakeLog[]
+
+  @@map("questions")
+}
+
+model QuestionOption {
+  id          String   @id @default(cuid())
+  questionId  String   @map("question_id")
+  label       String
+  content     String
+  isCorrect   Boolean  @default(false) @map("is_correct")
+  question    Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@map("question_options")
+}
+
+model Answer {
+  id             String   @id @default(cuid())
+  questionId     String   @map("question_id")
+  acceptedAnswer String   @map("accepted_answer")
+  notes          String?
+  question       Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@map("answers")
+}
+
+model Hint {
+  id          String   @id @default(cuid())
+  questionId  String   @map("question_id")
+  content     String   @db.Text
+  order       Int      @default(1)
+  question    Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@map("hints")
+}
+
+model Solution {
+  id          String   @id @default(cuid())
+  questionId  String   @map("question_id")
+  steps       Json
+  finalAnswer String   @map("final_answer")
+  question    Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@map("solutions")
+}
+
+model YoutubeLink {
+  id         String   @id @default(cuid())
+  subtopicId String   @map("subtopic_id")
+  title      String
+  url        String
+  source     String?
+  subtopic   Subtopic @relation(fields: [subtopicId], references: [id], onDelete: Cascade)
+
+  @@map("youtube_links")
+}
+
+model Attempt {
+  id             String        @id @default(cuid())
+  userId         String        @map("user_id")
+  questionId     String        @map("question_id")
+  topicId        String        @map("topic_id")
+  subtopicId     String        @map("subtopic_id")
+  submittedAnswer String?      @map("submitted_answer") @db.Text
+  isCorrect      Boolean       @map("is_correct")
+  status         AttemptStatus
+  hintsUsed      Int           @default(0) @map("hints_used")
+  timeSpentSec   Int           @default(0) @map("time_spent_sec")
+  createdAt      DateTime      @default(now()) @map("created_at")
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question       Question      @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  topic          Topic         @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  subtopic       Subtopic      @relation(fields: [subtopicId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("attempts")
+}
+
+model MistakeLog {
+  id             String    @id @default(cuid())
+  userId         String    @map("user_id")
+  questionId     String    @map("question_id")
+  topicId        String    @map("topic_id")
+  subtopicId     String    @map("subtopic_id")
+  mistakeSummary String    @map("mistake_summary") @db.Text
+  correction     String    @db.Text
+  repeatCount    Int       @default(1) @map("repeat_count")
+  resolvedAt     DateTime? @map("resolved_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question       Question  @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  topic          Topic     @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  subtopic       Subtopic  @relation(fields: [subtopicId], references: [id], onDelete: Cascade)
+
+  @@map("mistake_logs")
+}
+
+model PerformanceSummary {
+  id              String    @id @default(cuid())
+  userId          String    @map("user_id")
+  topicId         String?   @map("topic_id")
+  subtopicId      String?   @map("subtopic_id")
+  totalAttempted  Int       @default(0) @map("total_attempted")
+  correctCount    Int       @default(0) @map("correct_count")
+  incorrectCount  Int       @default(0) @map("incorrect_count")
+  accuracyPercent Float     @default(0) @map("accuracy_percent")
+  hintUsageRate   Float     @default(0) @map("hint_usage_rate")
+  timeSpentSec    Int       @default(0) @map("time_spent_sec")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic           Topic?    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  subtopic        Subtopic? @relation(fields: [subtopicId], references: [id], onDelete: Cascade)
+
+  @@index([userId, accuracyPercent])
+  @@map("performance_summaries")
+}
+
+model StudyRecommendation {
+  id          String   @id @default(cuid())
+  userId      String   @map("user_id")
+  title       String
+  reason      String   @db.Text
+  priority    Int      @default(3)
+  dueAt       DateTime? @map("due_at")
+  completedAt DateTime? @map("completed_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("study_recommendations")
+}
