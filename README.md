@@ -1,5 +1,7 @@
 # StudyCoach UK
 
+![StudyCoach UK sign-in screen](./docs/screenshots/login.png)
+
 StudyCoach UK is a mobile-first GCSE and A-Level study platform for a Year 9 UK student preparing for GCSE Maths, Triple Science, and later A-Level Maths, Biology, Chemistry, and Physics.
 
 Phase 1 is implemented: project setup, protected layout, authentication, database schema, and a scalable GCSE AQA seed bank foundation.
