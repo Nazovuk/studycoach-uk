@@ -114,4 +114,4 @@ npm run db:seed
 
 ## Next Phases
 
-See [docs/ARCHITECTURE.md](/Users/nazov1907/Documents/Nil%20A%20Level%20Coach/docs/ARCHITECTURE.md) for the full build plan.
+See [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) for the full build plan.
